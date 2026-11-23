@@ -97,7 +97,7 @@ target("HotbarKeyLabels")
     add_rules("@levibuildscript/modpacker", {
         modName = "HotbarKeyLabels",
         modFile = "HotbarKeyLabels.dll",
-        modVersion = "1.0.0",
+        modVersion = "1.0.1",
         modPlatform = "client"
     })
     add_files("src/core/*.cpp", "src/mod/*.cpp")

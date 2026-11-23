@@ -10,6 +10,8 @@ Tested configuration: Minecraft Bedrock **1.26.60.05** + LeviLamina **26.60.7** 
 
 Extract the `HotbarKeyLabels` folder from the release ZIP into your game instance's `mods` folder. The result should be `mods/HotbarKeyLabels/` with `HotbarKeyLabels.dll` and `manifest.json` inside.
 
+The repository also ships a `tooth.json`, so it can be installed as the lip package `github.com/sh-ayu/HotbarKeyLabels` where lip / LeviLauncher package installation is available.
+
 ## Build
 
 Use Windows x64, xmake 3.0 or later, Visual Studio Build Tools with the C++ x64 tools, and LLVM (`clang-cl`). Have a LeviLamina `v26.60.7` source checkout and the matching client `LeviLamina.dll` available. In an x64 Developer PowerShell, from the project directory:
@@ -49,6 +51,8 @@ HotbarKeyLabels は LeviLamina のクライアント用 MOD です。ゲーム�
 ### インストール
 
 リリース ZIP 内の `HotbarKeyLabels` フォルダを、ゲームインスタンスの `mods` フォルダに展開します。`mods/HotbarKeyLabels/` に `HotbarKeyLabels.dll` と `manifest.json` が入っていれば完了です。
+
+リポジトリには `tooth.json` も含まれているため、lip / LeviLauncher のパッケージインストールが使える環境では、lip パッケージ `github.com/sh-ayu/HotbarKeyLabels` としてインストールすることもできます。
 
 ### ビルド
 
