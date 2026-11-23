@@ -1,0 +1,9 @@
+.xmake/
+build/
+bin/
+dist/
+*.pdb
+*.log
+vsxmake*/
+.vs/
+sdk/*.lib
