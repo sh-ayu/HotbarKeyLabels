@@ -9,6 +9,7 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 
@@ -32,7 +33,6 @@ public:
     bool enable();
     bool disable();
 
-    void setSelf(ll::mod::NativeMod* mod) { mSelf = mod; }
     void setSelfWeak(std::weak_ptr<ll::mod::Mod> mod) { mSelfWeak = std::move(mod); }
 
     // AfterUIRenderEvent handler (render thread, never throws).
@@ -42,21 +42,24 @@ private:
     HotbarMod() = default;
 
     // Refresh the cached key labels from the game's keybinds (render thread).
-    void refreshLabels(::ClientInstance& client);
+    void refreshLabels(::ClientInstance& client, std::chrono::steady_clock::time_point now);
 
-    ll::mod::NativeMod*         mSelf     = nullptr;
     std::weak_ptr<ll::mod::Mod> mSelfWeak;
-    bool                        mLoaded = false;
+    std::atomic<bool>           mLoaded{false};
+    std::atomic<bool>           mShutdown{false};
     // Stored so disable() can explicitly removeListener().
     ll::event::ListenerPtr mUiListener;
-    // Cached short labels for slots 0..8 + last refresh time. Refreshed at
-    // most once per second so rebinding keys in settings shows up promptly.
-    std::array<std::string, 9>                                mLabels{};
-    std::chrono::steady_clock::time_point                     mLastRefresh{};
-    bool                                                      mHaveLabels = false;
-    // One info line when the overlay first draws (validation aid, no spam),
-    // one warning when the key source fails (logged once per session).
+
+    // Protects mLabels, mLastRefresh, mHaveLabels, mTriedRefresh.
+    std::mutex                            mMutex;
+    std::array<std::string, 9>            mLabels{};
+    std::chrono::steady_clock::time_point mLastRefresh{};
+    bool                                  mHaveLabels   = false;
+    bool                                  mTriedRefresh = false;
+
+    // One-shot diagnostic log flags (no per-frame spam).
     std::atomic<bool> mLoggedFirstDraw{false};
+    std::atomic<bool> mLoggedBpl{false};
     std::atomic<bool> mLoggedKeySourceFailure{false};
 };
 

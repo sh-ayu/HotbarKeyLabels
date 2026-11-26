@@ -4,11 +4,13 @@
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "core/hotbar_labels.h"
+#include "mod/BplBridge.h"
 
 namespace {
 
@@ -81,6 +83,41 @@ void testShortThreeWayConflict() {
     check(all[1] == "Nu2", "short: 3-way Numpad 2 -> Nu2");
     check(all[2] == "Nu0", "short: 3-way Numpad 10 -> Nu0");
     check(all[0] != all[1] && all[1] != all[2] && all[0] != all[2], "short: 3-way labels all distinct");
+
+    // Reordered 3-way conflict must still produce distinct labels.
+    std::vector<std::string> reordered = {"Numpad 2", "Numpad 10", "Numpad 1", "", "", "", "", "", ""};
+    auto allR = hotbar::shortenAllLabels(reordered);
+    check(allR[0] == "Nu2" && allR[1] == "Nu0" && allR[2] == "Nu1", "short: reordered 3-way distinct");
+
+    // 3-way collision with Num Lock must avoid trailing space ("Nu ") and keep all 3 distinct.
+    std::vector<std::string> withNumLock = {"Numpad 1", "Num Lock", "Numpad 2", "", "", "", "", "", ""};
+    auto allNL = hotbar::shortenAllLabels(withNumLock);
+    check(allNL[0] == "Nu1", "short: Numpad 1 with Num Lock -> Nu1");
+    check(allNL[1] == "NuL", "short: Num Lock avoids trailing space -> NuL");
+    check(allNL[2] == "Nu2", "short: Numpad 2 with Num Lock -> Nu2");
+
+    // Adversarial 3-way collision where primary diff char collides (Numpad 1 vs Numpad 11).
+    std::vector<std::string> sameEnd = {"Numpad 1", "Numpad 10", "Numpad 11", "", "", "", "", "", ""};
+    auto allSE = hotbar::shortenAllLabels(sameEnd);
+    check(allSE[0] != allSE[1] && allSE[1] != allSE[2] && allSE[0] != allSE[2],
+          "short: Numpad 1/10/11 all distinct");
+}
+
+void testShortSpaceAvoidanceAndSides() {
+    auto others = nineEmpty();
+    check(hotbar::shortenKeyName("Up Arrow", others, 0) == "UpA", "short: Up Arrow avoids trailing space");
+
+    std::vector<std::string> shifts = {"Left Shift", "Right Shift", "", "", "", "", "", "", ""};
+    auto sh = hotbar::shortenAllLabels(shifts);
+    check(sh[0] == "LSh" && sh[1] == "RSh", "short: Left/Right Shift distinguished");
+
+    std::vector<std::string> alts = {"Left Alt", "Right Alt", "", "", "", "", "", "", ""};
+    auto al = hotbar::shortenAllLabels(alts);
+    check(al[0] == "LAl" && al[1] == "RAl", "short: Left/Right Alt distinguished");
+
+    std::vector<std::string> ctrls = {"Left Control", "Right Control", "", "", "", "", "", "", ""};
+    auto ct = hotbar::shortenAllLabels(ctrls);
+    check(ct[0] == "LCo" && ct[1] == "RCo", "short: Left/Right Control distinguished");
 }
 
 void testShortIdenticalNames() {
@@ -115,6 +152,9 @@ void testKeycodeDigitsLetters() {
 void testKeycodeFunction() {
     check(hotbar::keycodeDisplayName(112) == "F1", "key: VK 112 -> F1");
     check(hotbar::keycodeDisplayName(123) == "F12", "key: VK 123 -> F12");
+    check(hotbar::keycodeDisplayName(124) == "F13", "key: VK 124 -> F13");
+    check(hotbar::keycodeDisplayName(135) == "F24", "key: VK 135 -> F24");
+    check(hotbar::keycodeDisplayName(136) == "", "key: VK 136 -> empty");
 }
 
 void testKeycodeNumpad() {
@@ -137,6 +177,10 @@ void testKeycodeMouse() {
     check(hotbar::keycodeDisplayName(-98) == "Right Click", "key: -98 -> Right Click");
     check(hotbar::keycodeDisplayName(-97) == "Middle Click", "key: -97 -> Middle Click");
     check(hotbar::keycodeDisplayName(-100) == "Mouse 4", "key: -100 -> Mouse 4");
+    check(hotbar::keycodeDisplayName(-101) == "Mouse 5", "key: -101 -> Mouse 5");
+    check(hotbar::keycodeDisplayName(-96) == "", "key: -96 guarded -> empty");
+    check(hotbar::keycodeDisplayName(-1) == "", "key: -1 guarded -> empty");
+    check(hotbar::keycodeDisplayName(std::numeric_limits<int>::min()) == "", "key: INT_MIN guarded -> empty");
 }
 
 void testKeycodeUnknown() {
@@ -176,6 +220,28 @@ void testParseOptionsLine() {
     check(!hotbar::parseOptionsHotbarLine("").has_value(), "opts: empty line rejected");
     check(!hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.2:").has_value(), "opts: missing value rejected");
     check(!hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.2:abc").has_value(), "opts: non-numeric value rejected");
+    check(!hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.1:99999999999999").has_value(),
+          "opts: positive overflow rejected");
+    check(!hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.1:-99999999999999").has_value(),
+          "opts: negative overflow rejected");
+    check(!hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.1:49abc").has_value(),
+          "opts: trailing garbage rejected");
+    auto crlf = hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.4:52\r");
+    check(crlf.has_value() && crlf->first == 3 && crlf->second == 52, "opts: CRLF line accepted");
+    auto plus = hotbar::parseOptionsHotbarLine("keyboard_type_0_key.hotbar.5:+53");
+    check(plus.has_value() && plus->first == 4 && plus->second == 53, "opts: leading plus accepted");
+}
+
+void testBplAbi() {
+    check(sizeof(hotbarlabels::BplOverlayItemV1) == 76, "bpl: item size is 76 bytes");
+    char buf[48];
+    hotbarlabels::bplCopyText(buf, "Nu1");
+    check(std::string(buf) == "Nu1", "bpl: ascii text copy");
+    // 16 x 3-byte UTF-8 chars = 48 bytes; must truncate to 15 chars = 45 bytes on codepoint boundary.
+    std::string jp;
+    for (int i = 0; i < 16; ++i) jp += "\xE3\x81\x82";
+    hotbarlabels::bplCopyText(buf, jp);
+    check(std::string(buf).size() == 45, "bpl: utf8 boundary truncation");
 }
 
 } // namespace
@@ -187,6 +253,7 @@ int main() {
     testShortNumpadConflict();
     testShortNoConflict();
     testShortThreeWayConflict();
+    testShortSpaceAvoidanceAndSides();
     testShortIdenticalNames();
     testShortConflictWithModifier();
     testShortLongNames();
@@ -199,6 +266,7 @@ int main() {
     testActionNames();
     testGeometry();
     testParseOptionsLine();
+    testBplAbi();
     std::printf("%d passed, %d failed\n", gPass, gFail);
     return gFail == 0 ? 0 : 1;
 }

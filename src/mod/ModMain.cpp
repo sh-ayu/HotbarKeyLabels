@@ -7,11 +7,8 @@
 namespace hotbarlabels {
 
 struct ModEntry {
-    ll::mod::NativeMod* self_ = nullptr;
     bool load() {
         auto self = ll::mod::NativeMod::current();
-        self_     = self.get();
-        HotbarMod::getInstance().setSelf(self_);
         HotbarMod::getInstance().setSelfWeak(self);
         return HotbarMod::getInstance().load();
     }
