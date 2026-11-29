@@ -283,6 +283,7 @@ void HotbarMod::onAfterUiRender(ll::event::render::AfterUIRenderEvent& ev) noexc
             }
             client = &ref.value();
         } catch (...) {
+            bplClearIfActive();
             return;
         }
         if (!client) {
@@ -294,6 +295,7 @@ void HotbarMod::onAfterUiRender(ll::event::render::AfterUIRenderEvent& ev) noexc
         try {
             player = client->getLocalPlayer();
         } catch (...) {
+            bplClearIfActive();
             return;
         }
         if (!player) {
@@ -305,6 +307,7 @@ void HotbarMod::onAfterUiRender(ll::event::render::AfterUIRenderEvent& ev) noexc
         try {
             inGame = client->getMinecraftGame().isInGame();
         } catch (...) {
+            bplClearIfActive();
             return;
         }
         if (!inGame) {
